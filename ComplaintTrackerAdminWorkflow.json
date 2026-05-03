@@ -1,0 +1,440 @@
+{
+  "name": "ComplaintTrackerAdminWorkflow",
+  "nodes": [
+    {
+      "parameters": {
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "documentId": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/1Yn3UTqwD4ZZ1wIQdb09dnSGlCOH7DWf-ou2v_lpbxNQ/edit?usp=drive_link",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/1Yn3UTqwD4ZZ1wIQdb09dnSGlCOH7DWf-ou2v_lpbxNQ/edit?gid=0#gid=0",
+          "mode": "url"
+        },
+        "event": "rowUpdate",
+        "options": {
+          "columnsToWatch": [
+            "Status"
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.googleSheetsTrigger",
+      "typeVersion": 1,
+      "position": [
+        -352,
+        448
+      ],
+      "id": "51a041ff-fced-4e15-b6c7-21a009743633",
+      "name": "Google Sheets Trigger",
+      "credentials": {
+        "googleSheetsTriggerOAuth2Api": {
+          "id": "JF73bF0ZRflyVKb9",
+          "name": "Google Sheets Trigger OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-5-mini"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        -48,
+        624
+      ],
+      "id": "619e2a0f-f8ce-462a-99ad-3b22e4e44099",
+      "name": "OpenAI Chat Model1",
+      "credentials": {
+        "openAiApi": {
+          "id": null,
+          "name": "",
+          "__aiGatewayManaged": true
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## Admin Workflow : Complaint Updates",
+        "height": 416,
+        "width": 1492
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -688,
+        384
+      ],
+      "id": "016e75f8-7a3f-4d82-8878-e91e5d399640",
+      "name": "Sticky Note1"
+    },
+    {
+      "parameters": {
+        "instructions": "Collect input info and aggregate in single text message keep property name same. add | for each new json row",
+        "codeGeneratedForPrompt": "Collect input info and aggregate in single text message keep property name same. add | for each new json row",
+        "jsCode": "const items = $input.all();\nlet message = \"\";\n\nitems.forEach((item, index) => {\n  const data = item.json;\n  const row = `ComplaintId: ${data.ComplaintId}, LoanNumber: ${data.LoanNumber}, FullName: ${data.FullName}, Email: ${data.Email}, Mobile: ${data.Mobile}, Complaint: ${data[\"Complaint \"]}, CreatedDate: ${data.CreatedDate}, Status: ${data.Status}`;\n  message += index !== items.length - 1 ? row + \" | \" : row;\n});\n\nreturn [{ json: { message }, pairedItem: items.map((_, index) => index) }];\n"
+      },
+      "type": "n8n-nodes-base.aiTransform",
+      "typeVersion": 1,
+      "position": [
+        -144,
+        448
+      ],
+      "id": "08fbd04d-1853-4aeb-a6aa-89f5ff35a48b",
+      "name": "AI Transform"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.message }}",
+        "options": {
+          "systemMessage": "You are @CompliantTrackerAssistant2\n\nFollow the rules below\n- Send notification for each row updates, Rows are separated by |\n\t\t\n- Use \"Send a message in Gmail\" gmail tool to send notification on update complaint to user email in following format\n\tSubject -> Complaint Status for [ComplaintId] is  updated to [Status]\n\tBody -> Dear [FullName]\n\t\n\t\t\tYour complaint with id is : [complaintId] is updated to [Status]\n\t\t\tPlease call us on +91-888888 for any dispute.\n\t\t\tThank you.\n\t\n\t* Map send email with input Email value received from google sheet updated row\n\t* Replace [FullName] with FullName value received from google sheet updated row in body\n\t* Replace [Status] with Status value received from google sheet updated row in body and subject\n\t* Replace [complaintId] with logged complaint Id in body and subject\n\t\n- Use only email body draft starting from \"Dear \" word as output \n"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        64,
+        448
+      ],
+      "id": "eb39be47-4994-4095-9dc9-641d61c2eeb7",
+      "name": "AI Agent1"
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $json.message }}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        96,
+        624
+      ],
+      "id": "bb21c3d4-07e8-4531-bb02-18fda62c40e2",
+      "name": "Simple Memory1"
+    },
+    {
+      "parameters": {
+        "sendTo": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('To', ``, 'string') }}",
+        "subject": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Subject', ``, 'string') }}",
+        "message": "={{ /*n8n-auto-generated-fromAI-override*/ $fromAI('Message', ``, 'string') }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmailTool",
+      "typeVersion": 2.2,
+      "position": [
+        256,
+        608
+      ],
+      "id": "a8591ce2-94b0-4273-8dd8-888366fc29ed",
+      "name": "Send a message in Gmail",
+      "webhookId": "7bf6bac4-1637-43cb-8bbb-3fb82c80d904",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "h9FCCn9ADJWfi4Iv",
+          "name": "Gmail account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.message.text }}",
+        "options": {
+          "systemMessage": "You are @CompliantTrackerAdmin\n\nFollow the rules below\n\n- Reply user that I am admin bot and can show you requested complaint details\n\n- Append message with ouput message\n\tFor more details go to URL : \"https://docs.google.com/spreadsheets/d/1Yn3UTqwD4ZZ1wIQdb09dnSGlCOH7DWf-ou2v__lpbxNQ/edit?gid=0#gid=0\" \n\t* don't modify URL text\n\t"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -32,
+        1088
+      ],
+      "id": "071ef996-be16-48f0-95be-6d67686e3e36",
+      "name": "AI Agent2"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "list",
+          "value": "gpt-5-mini"
+        },
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        -208,
+        1296
+      ],
+      "id": "63b59b71-e0a0-41c6-8b43-56c581d59d07",
+      "name": "OpenAI Chat Model2",
+      "credentials": {
+        "openAiApi": {
+          "id": null,
+          "name": "",
+          "__aiGatewayManaged": true
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Admin Trigger').item.json.message.from.id }}",
+        "text": "={{ $json.output }}",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        496,
+        1088
+      ],
+      "id": "6a898103-fc9e-4402-bcd5-df508a090ea6",
+      "name": "Send a text message1",
+      "webhookId": "d2c416a4-75ea-40b5-ae79-80b7907278f9",
+      "credentials": {
+        "telegramApi": {
+          "id": "aF2nFOHiIjbnYH00",
+          "name": "Telegram account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $('Admin Trigger').item.json.message.from.id }}"
+      },
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        -32,
+        1296
+      ],
+      "id": "632e4637-3196-4aa8-969a-335f54bb4638",
+      "name": "Simple Memory2"
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Get row(s) in sheet in Google Sheets",
+        "documentId": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/1Yn3UTqwD4ZZ1wIQdb09dnSGlCOH7DWf-ou2v_lpbxNQ/edit?gid=0#gid=0",
+          "mode": "url"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "https://docs.google.com/spreadsheets/d/1Yn3UTqwD4ZZ1wIQdb09dnSGlCOH7DWf-ou2v_lpbxNQ/edit?gid=0#gid=0",
+          "mode": "url"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        208,
+        1296
+      ],
+      "id": "f21d4f90-8a13-49f6-94a9-77ebcb57e558",
+      "name": "LogComplaint1",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "G1kzvwts7aMhvgVv",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "##  Admin Workflow :  Show Complaint",
+        "height": 592,
+        "width": 1488
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "position": [
+        -688,
+        928
+      ],
+      "typeVersion": 1,
+      "id": "b760b8a4-7644-4cbb-babf-5b23ce5b1380",
+      "name": "Sticky Note2"
+    },
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -384,
+        1088
+      ],
+      "id": "018fe2e1-5a6d-4736-b015-ba6dc362f05a",
+      "name": "Admin Trigger",
+      "webhookId": "18b1678a-4f90-4efa-8807-254fec926683",
+      "alwaysOutputData": false,
+      "executeOnce": false,
+      "retryOnFail": false,
+      "notesInFlow": false,
+      "credentials": {
+        "telegramApi": {
+          "id": "aF2nFOHiIjbnYH00",
+          "name": "Telegram account 2"
+        }
+      },
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Google Sheets Trigger": {
+      "main": [
+        [
+          {
+            "node": "AI Transform",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Transform": {
+      "main": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent1": {
+      "main": [
+        []
+      ]
+    },
+    "Simple Memory1": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send a message in Gmail": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent2": {
+      "main": [
+        [
+          {
+            "node": "Send a text message1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model2": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent2",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Simple Memory2": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent2",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LogComplaint1": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent2",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Admin Trigger": {
+      "main": [
+        [
+          {
+            "node": "AI Agent2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "68c7c6b8-0da4-4f68-881f-3a4ca1e1d98d",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "081c3d179b55dddf88a0889bb950a7f93fa731367e1b79d4cef787864b10952b"
+  },
+  "id": "M6cswy9vYYWTyNWL",
+  "tags": []
+}
